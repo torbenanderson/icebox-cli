@@ -235,7 +235,7 @@ These tests are public-release blockers and must pass on macOS CI before shippin
 | T-E3-05 | E3-05 | Vault load path returns clean default state for missing `vault.enc` (empty entries, no error) and returns deterministic parse failure for invalid JSON fixture |
 | T-E3-06 | E3-06 | Decryption fails gracefully when the wrong agent's key is used |
 | T-E3-07 | E3-07 | Secret buffers are wrapped in `secrecy::Secret` with `Zeroize`; verify zeroization on drop (test helper) |
-| T-E3-08 | E3-08 | Secret buffers are `mlock`'d (verify via `libc::mlock` on key buffers) |
+| T-E3-08 | E3-08 | Happy path: unseal with a fixture key and verify the production allocation is locked without changing its lock state in the test. Failure path: deny the lock and verify the command stops before using the key or spawning a subprocess, with a deterministic error that omits secret material. |
 | T-E3-09 | E3-09 | No temp files exist in `$TMPDIR` or agent directory during or after vault operations |
 | T-E3-10 | E3-10 | `vault.enc` with valid `version: 1` loads successfully; parser rejects vault with missing version and rejects unknown version values |
 | T-E3-11 | E3-11 | Vault write creates `vault.enc.tmp` first and atomically replaces `vault.enc`; success leaves no temp file, and temp-create failure path preserves existing vault bytes |
@@ -405,4 +405,4 @@ Dedicated tests that verify hardening guarantees:
 
 ---
 
-*Last updated: 2026-03-03*
+*Last updated: 2026-12-12*
