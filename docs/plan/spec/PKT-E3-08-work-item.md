@@ -7,7 +7,7 @@
 
 ## Problem
 
-- Why this exists: implement the backlog contract in a way that is testable, deterministic, and easy to extend.
+The runtime unseal path needs plaintext key bytes for a short period after Secure Enclave unwrap. During that period the operating system must keep the key buffer out of swap.
 
 ## Scope
 
@@ -25,17 +25,9 @@
 
 ## Rust Implementation Plan
 
-- Crate/module touch points:
-  - `src/main.rs` (CLI wiring) and focused domain module(s) only.
-- Keep interfaces explicit:
-  - prefer small pure functions for parsing/validation paths.
-  - avoid hidden global state.
-- Error handling:
-  - return `Result<T, E>` from fallible logic.
-  - avoid `unwrap()` / `expect()` in non-test code paths.
-- I/O behavior:
-  - perform atomic/checked writes where files are modified.
-  - keep side effects localized and observable.
+Start at the [E3-06 unseal boundary](PKT-E3-06-work-item.md) with the fixed-size, 32-byte Ed25519 seed. Keep the protected allocation in the unseal code and borrow the seed only for the operation that needs it. Release it when the operation returns or fails.
+
+One implementation to evaluate is [`memsafe::Secret<32>`](https://github.com/po0uyan/memsafe/blob/v1.0.5/src/secret.rs#L60-L84). It owns a dedicated page, locks it before initialization, and wipes it before release. Use in-place initialization where the unwrap API permits it. If the platform returns an ordinary buffer, account separately for that buffer and any key copies made during conversion. The protected seed allocation covers only the bytes it owns. Variable-length plaintext buffers still need their own locking and cleanup plan under E3-07 and E3-08.
 
 ## Security/Runtime Notes
 
@@ -45,11 +37,8 @@
 
 ## Test Mapping
 
-- Linked tests from `docs/plan/TESTING.md`:
-- T-E3-08
-- Add at least:
-  - one happy-path test
-  - one failure-path test
+- [T-E3-08](../TESTING.md), happy path: on macOS, unseal a fixture through the production allocator and check that unseal receives the key only after the allocation reports success. A Linux test can also inspect the key mapping's `Locked:` field in `/proc/self/smaps` during unseal. Calling `mlock` from an assertion would lock the mapping itself.
+- T-E3-08, failure path: on macOS, run the same path in an isolated process with a zero soft `RLIMIT_MEMLOCK`. Check for a deterministic error with no secret material and confirm the key is never used and no subprocess is started.
 
 ## ADR Triage
 
@@ -59,7 +48,7 @@
 ## Docs Impact
 
 - [x] docs/plan/spec/PKT-E3-08-work-item.md
-- [ ] docs/plan/TESTING.md (if test mappings are added/changed)
+- [x] docs/plan/TESTING.md (T-E3-08 success and failure cases)
 - [ ] docs/architecture/decisions/ADR-*.md (if ADR required)
 - [ ] docs/README.md (if user-facing behavior changed)
 
@@ -74,4 +63,4 @@
 - Commit split plan will be finalized in the issue `Execution Plan` comment during `execute`.
 
 ---
-*Last updated: 2026-03-03*
+*Last updated: 2026-12-12*
